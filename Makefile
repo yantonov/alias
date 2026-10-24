@@ -3,48 +3,68 @@
 # Every target is reachable with a single tool (make) and every target's
 # purpose is visible at a glance.
 
-.PHONY: help build release test lint fmt check outdated clean setup tag-release
+.PHONY: help help-all build release test lint fmt check outdated clean setup tag-release
 
 .DEFAULT_GOAL := help
 
-help:              ## Show this help
-	@grep -E '^[a-zA-Z_.-]+:.*?## .*$$' $(MAKEFILE_LIST) \
-		| sort \
-		| awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}'
+help:
+	@echo "Usage: make [target]"
+	@echo ""
+	@echo "  check    - Full verification (lint + tests)"
+	@echo "  build    - Debug build"
+	@echo "  release  - Release build (size-optimized)"
+	@echo "  test     - Run all tests"
+	@echo ""
+	@echo "Run 'make help-all' for the full list, including internal targets."
 
-build:             ## Debug build
+help-all:
+	@echo "Public targets:"
+	@echo "  check        - Full verification (lint + tests)"
+	@echo "  build        - Debug build"
+	@echo "  release      - Release build (size-optimized)"
+	@echo "  test         - Run all tests"
+	@echo ""
+	@echo "Internal targets (typically called via check):"
+	@echo "  lint         - Run clippy (deny warnings) and check formatting"
+	@echo "  fmt          - Apply rustfmt to the whole workspace"
+	@echo "  outdated     - List outdated dependencies (requires cargo-outdated)"
+	@echo "  clean        - Remove build artifacts"
+	@echo "  setup        - Ensure rustup and stable toolchain are present"
+	@echo "  tag-release  - Tag a release (VERSION=...)"
+
+build:
 	cargo build
 
-release:           ## Release build (size-optimized)
+release:
 	cargo build --release
 
-test:              ## Run all tests
+test:
 	cargo test
 
-lint:              ## Run clippy (deny warnings) and check formatting
+lint:
 	cargo clippy --all-targets -- -D warnings
 	cargo fmt --check
 
-fmt:               ## Apply rustfmt to the whole workspace
+fmt:
 	cargo fmt
 
-check: lint test   ## Full verification: lint + tests
+check: lint test
 	@echo "ALL CHECKS PASSED"
 
-outdated:          ## List outdated dependencies (requires 'cargo install cargo-outdated')
+outdated:
 	cargo outdated -R
 
-clean:             ## Remove build artifacts
+clean:
 	cargo clean
 
-setup:             ## Install rustup if missing, ensure the stable toolchain is present
+setup:
 	@command -v rustup > /dev/null 2>&1 || { \
 		echo "rustup is not installed. Get it from https://rustup.rs/"; \
 		exit 1; \
 	}
 	@rustup default stable
 
-tag-release:       ## Tag a release: set version, commit, tag (usage: make tag-release VERSION=0.3.1)
+tag-release:
 	@if [ -z "$(VERSION)" ]; then \
 		echo "Usage: make tag-release VERSION=<version>"; \
 		echo "Example: make tag-release VERSION=0.3.1"; \
