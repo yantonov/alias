@@ -23,6 +23,7 @@ help-all:
 	@echo "  build        - Debug build"
 	@echo "  release      - Release build (size-optimized)"
 	@echo "  test         - Run all tests"
+	@echo "  coverage     - Line coverage report (requires cargo-llvm-cov)"
 	@echo ""
 	@echo "Internal targets (typically called via check):"
 	@echo "  lint         - Run clippy (deny warnings) and check formatting"
@@ -40,6 +41,17 @@ release:
 
 test:
 	cargo test
+
+# Not a step of check: it needs cargo-llvm-cov installed, and a contributor without it
+# can still verify the code.
+#
+# Piped through `tail` rather than drawn straight from cargo: on a Windows console a
+# stream of a few hundred lines is rendered as garbage and the table never appears,
+# because the table is the last thing cargo prints. `tail` hands over short writes,
+# which render whole. The pipeline status is `tail`'s, as it is for that idiom
+# everywhere.
+coverage:
+	cargo llvm-cov 2>&1 | tail -n 80
 
 lint:
 	cargo clippy --all-targets -- -D warnings
