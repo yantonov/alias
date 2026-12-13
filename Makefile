@@ -13,7 +13,6 @@ help:
 	@echo "  check    - Full verification (lint + tests)"
 	@echo "  build    - Debug build"
 	@echo "  release  - Release build (size-optimized)"
-	@echo "  test     - Run all tests"
 	@echo ""
 	@echo "Run 'make help-all' for the full list, including internal targets."
 
