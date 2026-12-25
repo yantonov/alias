@@ -3,32 +3,32 @@
 # Every target is reachable with a single tool (make) and every target's
 # purpose is visible at a glance.
 
-.PHONY: help help-all build release test lint fmt check outdated clean setup tag-release
+.PHONY: build check clean fmt help help-all lint outdated release setup tag-release test
 
 .DEFAULT_GOAL := help
 
 help:
 	@echo "Usage: make [target]"
 	@echo ""
-	@echo "  check    - Full verification (lint + tests)"
 	@echo "  build    - Debug build"
+	@echo "  check    - Full verification"
 	@echo "  release  - Release build (size-optimized)"
 	@echo ""
 	@echo "Run 'make help-all' for the full list, including internal targets."
 
 help-all:
 	@echo "Public targets:"
-	@echo "  check        - Full verification (lint + tests)"
 	@echo "  build        - Debug build"
+	@echo "  check        - Full verification"
+	@echo "  coverage     - Line coverage report (requires cargo-llvm-cov)"
 	@echo "  release      - Release build (size-optimized)"
 	@echo "  test         - Run all tests"
-	@echo "  coverage     - Line coverage report (requires cargo-llvm-cov)"
 	@echo ""
 	@echo "Internal targets (typically called via check):"
-	@echo "  lint         - Run clippy (deny warnings) and check formatting"
-	@echo "  fmt          - Apply rustfmt to the whole workspace"
-	@echo "  outdated     - List outdated dependencies (requires cargo-outdated)"
 	@echo "  clean        - Remove build artifacts"
+	@echo "  fmt          - Apply rustfmt to the whole workspace"
+	@echo "  lint         - Run clippy (deny warnings) and check formatting"
+	@echo "  outdated     - List outdated dependencies (requires cargo-outdated)"
 	@echo "  setup        - Ensure rustup and stable toolchain are present"
 	@echo "  tag-release  - Tag a release (VERSION=...)"
 
