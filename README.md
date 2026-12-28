@@ -10,6 +10,8 @@ Your aliases behave like built-in commands, without polluting your shell configu
 
 Technically, `alias` is just a thin wrapper around the target command-line application.
 
+See the [documentation index](docs/index.md) for a worked example, troubleshooting and execution flow.
+
 # Table of contents
 1. [Installation](#installation)
 2. [Alias types](#alias-types)

@@ -1,0 +1,39 @@
+[Documentation](index.md)
+
+# Configuration
+
+The wrapper reads `config.toml` and then `override.toml` from its own directory, regardless of the working directory. Give each wrapped tool a separate directory if it needs its own settings.
+
+On first launch the wrapper tries to create a sample `config.toml` with the detected target. If the directory is read-only, the wrapper can still forward commands. Run the wrapper with `--aliases` to check the configuration.
+
+## Choose a target
+
+Put top-level settings before the first TOML table header.
+
+| Setting | When to use it |
+| --- | --- |
+| Omit `executable` | Find the same program name later on `PATH`. Keep the wrapper first. |
+| `executable = "/usr/bin/git"` | Select a specific binary. Substitute the absolute path on your machine. |
+| `executable = "${HOME}/tools/bin/git"` | Expand an environment variable in the path. |
+| `run_as_shell = true` | Run a shell script as the target. The wrapper passes the script path as the first argument to `SHELL`, followed by the target arguments. |
+
+By default the wrapper launches the target directly. On Windows, use TOML literal strings for paths such as `executable = 'C:\Program Files\Git\bin\git.exe'` to preserve backslashes.
+
+## Override one command locally
+
+Suppose the shared `config.toml` contains a group.
+
+```toml
+[alias.review]
+recent = "log --oneline -5"
+files = "diff --name-only"
+```
+
+To show more history on your machine, put this in `override.toml`.
+
+```toml
+[alias.review]
+recent = "log --oneline -20"
+```
+
+The wrapper merges tables recursively. The local value wins for `git review recent`, while `git review files` still uses the shared definition. Use `git --aliases` to inspect the merged tree.

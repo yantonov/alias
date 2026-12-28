@@ -29,6 +29,6 @@ Keep executable setup under the `EXECUTABLES` write lock in `Wrapper::fronting` 
 - `src/config/mod.rs` — TOML parsing, alias resolution, nested groups
 - `src/environment/mod.rs` — args, env vars, target auto-detection
 - `src/process/mod.rs` — spawning (regular / shell / dry run), nesting limit
-- `docs/sample_config.toml` — annotated config; `README.md` — user docs
+- [Documentation index](docs/index.md) — configuration, alias expansion, troubleshooting and execution flow. Update the relevant page when behavior changes.
 
 Handlers are stateless: config and environment arrive as `handle()` arguments.
