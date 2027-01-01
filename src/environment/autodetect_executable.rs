@@ -27,7 +27,7 @@ pub fn autodetect_executable(
         }
         candidates.iter().find_map(|candidate| {
             let target = path_item.join(candidate);
-            if fs.exists(&target) && fs.is_file(&target) {
+            if fs.is_executable_file(&target) {
                 target.to_str().map(|s| s.to_string())
             } else {
                 None
@@ -91,25 +91,28 @@ fn same_directory(a: &Path, b: &Path) -> bool {
 }
 
 pub trait FileSystemWrapper {
-    fn exists(&self, path: &Path) -> bool;
-    fn is_file(&self, path: &Path) -> bool;
+    fn is_executable_file(&self, path: &Path) -> bool;
 }
 
 pub struct OsFileSystemWrapper {}
 
 impl FileSystemWrapper for OsFileSystemWrapper {
-    fn exists(&self, path: &Path) -> bool {
-        path.exists()
-    }
-
     // Symlinks are followed on purpose: package managers routinely put a link
     // in PATH pointing at the real binary elsewhere (every homebrew formula
     // does), and such a link is a perfectly good target. What must not be
     // accepted is a directory carrying the target's name.
-    fn is_file(&self, path: &Path) -> bool {
-        std::fs::metadata(path)
-            .map(|metadata| metadata.is_file())
-            .unwrap_or(false)
+    fn is_executable_file(&self, path: &Path) -> bool {
+        let Ok(metadata) = std::fs::metadata(path) else {
+            return false;
+        };
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            if metadata.permissions().mode() & 0o111 == 0 {
+                return false;
+            }
+        }
+        metadata.is_file()
     }
 }
 
@@ -154,11 +157,7 @@ mod tests {
     }
 
     impl FileSystemWrapper for TestFileSystemWrapper {
-        fn exists(&self, path: &Path) -> bool {
-            self.path_to_descriptor.contains_key(path)
-        }
-
-        fn is_file(&self, path: &Path) -> bool {
+        fn is_executable_file(&self, path: &Path) -> bool {
             self.path_to_descriptor
                 .get(path)
                 .map(|d| d.is_file)
@@ -342,6 +341,12 @@ mod tests {
         ));
     }
 
+    #[cfg(unix)]
+    fn make_executable(path: &Path) {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755)).unwrap();
+    }
+
     // Uses the real filesystem: the fake one cannot express symlinks.
     #[cfg(unix)]
     #[test]
@@ -355,6 +360,7 @@ mod tests {
         std::fs::create_dir_all(&real_dir).unwrap();
         std::fs::write(wrapper_dir.join("git"), b"wrapper").unwrap();
         std::fs::write(real_dir.join("git"), b"the real git").unwrap();
+        make_executable(&real_dir.join("git"));
         std::os::unix::fs::symlink(real_dir.join("git"), link_dir.join("git")).unwrap();
 
         let path_var = env::join_paths([&wrapper_dir, &link_dir])
@@ -382,6 +388,8 @@ mod tests {
         std::fs::create_dir_all(&real_dir).unwrap();
         std::fs::write(wrapper_dir.join("uv"), b"wrapper").unwrap();
         std::fs::write(real_dir.join("uv"), b"the real uv").unwrap();
+        #[cfg(unix)]
+        make_executable(&real_dir.join("uv"));
 
         // The installer prepends the wrapper directory to PATH; here it is
         // spelled with a different case than the one on disk.

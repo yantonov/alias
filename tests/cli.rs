@@ -552,6 +552,29 @@ fn a_dry_run_of_a_shell_alias_shows_what_the_shell_would_get() {
     assert!(printed.contains("[4] web"), "missing from:\n{}", printed);
 }
 
+#[cfg(unix)]
+#[test]
+fn autodetection_skips_a_non_executable_file_before_the_target() {
+    let wrapper = Wrapper::fronting("", |directory| {
+        fs::create_dir(directory).unwrap();
+        let earlier = directory.with_file_name("earlier");
+        fs::create_dir(&earlier).unwrap();
+        fs::write(earlier.join("frontend"), b"not executable").unwrap();
+        write_argv_printer(&directory.join("frontend"))
+    });
+    let directory = wrapper.binary.parent().unwrap();
+    fs::remove_file(directory.join("config.toml")).expect("start without a config");
+    let path = std::env::join_paths([
+        directory,
+        &directory.join("earlier"),
+        wrapper.target.parent().unwrap(),
+    ])
+    .unwrap();
+    let output = wrapper.run_with("PATH", path.to_str().unwrap(), &["status"]);
+    assert!(output.status.success(), "{}", stderr(&output));
+    assert_eq!(stdout_lines(&output), ["status"]);
+}
+
 #[test]
 fn a_target_detected_on_a_relative_path_survives_a_working_directory_change() {
     let wrapper = Wrapper::fronting("", |directory| {
