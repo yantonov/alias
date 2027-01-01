@@ -41,7 +41,14 @@ fn is_the_wrapper_itself(target: &str, environment: &Environment) -> bool {
         fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf())
     }
 
-    resolved(Path::new(target)) == resolved(&environment.executable_path())
+    let path = Path::new(target);
+    let wrapper = resolved(&environment.executable_path());
+    if path.file_name() == Some(path.as_os_str()) {
+        return environment
+            .find_program(target)
+            .is_some_and(|program| resolved(&program) == wrapper);
+    }
+    resolved(path) == wrapper
 }
 
 // Printed by --version and by --help, in both cases directly above the target

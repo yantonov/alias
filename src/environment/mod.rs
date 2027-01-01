@@ -1,4 +1,6 @@
-use crate::environment::autodetect_executable::{OsFileSystemWrapper, autodetect_executable};
+use crate::environment::autodetect_executable::{
+    FileSystemWrapper, OsFileSystemWrapper, autodetect_executable,
+};
 use std::env;
 use std::ffi::OsString;
 use std::path::PathBuf;
@@ -43,6 +45,25 @@ impl Environment {
             "SHELL environment variable is not set: a POSIX shell is required by shell aliases and by run_as_shell"
                 .to_string()
         })
+    }
+
+    // Explicit names search from the beginning, including the wrapper itself.
+    pub fn find_program(&self, name: &str) -> Option<PathBuf> {
+        let path = env::var_os("PATH").unwrap_or_default();
+        let directories = env::split_paths(&path);
+        #[cfg(windows)]
+        let directories = std::iter::once(self.executable_dir.clone()).chain(directories);
+        #[cfg(windows)]
+        let name = if name.to_ascii_lowercase().ends_with(".exe") {
+            name.to_string()
+        } else {
+            format!("{name}.exe")
+        };
+
+        let program = std::path::Path::new(&name);
+        directories
+            .map(|directory| directory.join(program))
+            .find(|candidate| OsFileSystemWrapper {}.is_executable_file(candidate))
     }
 
     pub fn try_detect_executable(&self) -> Option<String> {

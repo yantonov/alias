@@ -713,6 +713,37 @@ fn a_call_one_level_below_the_limit_is_allowed() {
     assert_eq!(vec!["checkout", "main"], stdout_lines(&output));
 }
 
+#[test]
+fn a_bare_target_name_that_resolves_to_the_wrapper_is_refused() {
+    let wrapper = Wrapper::fronting_argv_printer("");
+    let directory = wrapper.binary.parent().unwrap();
+    fs::write(directory.join("config.toml"), "executable = 'frontend'").unwrap();
+
+    let output = wrapper.run_with("PATH", directory.to_str().unwrap(), &["status"]);
+    assert_eq!(output.status.code(), Some(1));
+    assert!(
+        stderr(&output).contains("would call itself forever"),
+        "{}",
+        stderr(&output)
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn a_bare_target_name_can_find_another_program_before_the_wrapper() {
+    let wrapper = Wrapper::fronting("", |directory| {
+        fs::create_dir(directory).unwrap();
+        write_argv_printer(&directory.join("frontend"))
+    });
+    let directory = wrapper.binary.parent().unwrap();
+    fs::write(directory.join("config.toml"), "executable = 'frontend'").unwrap();
+    let path = std::env::join_paths([wrapper.target.parent().unwrap(), directory]).unwrap();
+    let mut command = wrapper.command(&["status"]);
+    command.current_dir(directory).env("PATH", path);
+    let output = execute(command);
+    assert_eq!(stdout_lines(&output), ["status"]);
+}
+
 // The straightforward way into a loop: the config sits next to the wrapper, and
 // 'executable' is a path spelled by hand. Caught on the spot rather than by the
 // nesting limit, so that the error names what is actually wrong.

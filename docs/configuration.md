@@ -17,6 +17,8 @@ Put top-level settings before the first TOML table header.
 | `executable = "${HOME}/tools/bin/git"` | Expand an environment variable in the path. |
 | `run_as_shell = true` | Run a shell script as the target. The wrapper passes the script path as the first argument to `SHELL`, followed by the target arguments. |
 
+A bare name such as `executable = "git"` can resolve to the wrapper itself. The wrapper rejects that configuration before launching the target. Omit `executable` to search after the wrapper on `PATH`, or specify the target’s absolute path.
+
 By default the wrapper launches the target directly. On Windows, use TOML literal strings for paths such as `executable = 'C:\Program Files\Git\bin\git.exe'` to preserve backslashes.
 
 ## Override one command locally
