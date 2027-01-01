@@ -193,29 +193,43 @@ pub fn get_config_override_path(executable_dir: &Path) -> PathBuf {
     executable_dir.join(config_file_name)
 }
 
-pub fn merge(config: &Configuration, override_config: &Configuration) -> Configuration {
-    Configuration {
-        config: merge_values(&config.config, &override_config.config),
-    }
-}
-
-fn merge_values(v1: &Value, v2: &Value) -> Value {
-    match v1 {
-        Table(source_table) => match v2 {
-            Table(other_table) => {
-                let mut result = source_table.clone();
-                for (key, value) in other_table.iter() {
-                    let new_value = match result.get(key) {
-                        None => value.clone(),
-                        Some(old) => merge_values(&old.clone(), &value.clone()),
-                    };
-                    result.insert(key.clone(), new_value);
-                }
-                Table(result)
+fn merge_values<'a>(
+    base: &Value,
+    local: &'a Value,
+    path: &mut Vec<&'a str>,
+) -> Result<Value, String> {
+    match (base, local) {
+        (Table(shared), Table(overrides)) => {
+            let mut result = shared.clone();
+            for (key, value) in overrides {
+                let merged = match shared.get(key) {
+                    Some(old) => {
+                        path.push(key);
+                        let merged = merge_values(old, value, path)?;
+                        path.pop();
+                        merged
+                    }
+                    None => value.clone(),
+                };
+                result.insert(key.clone(), merged);
             }
-            _ => v1.clone(),
-        },
-        _ => v2.clone(),
+            Ok(Table(result))
+        }
+        (Table(_), Value::String(_)) | (Value::String(_), Table(_))
+            if matches!(path.as_slice(), ["alias", _, ..]) =>
+        {
+            let (shared, local) = if base.is_table() {
+                ("alias group", "alias")
+            } else {
+                ("alias", "alias group")
+            };
+            Err(format!(
+                "Cannot merge configuration: conflicting types for '{}'.\n  config.toml: {shared}\n  override.toml: {local}",
+                path.join(".")
+            ))
+        }
+        (Table(_), _) => Ok(base.clone()),
+        _ => Ok(local.clone()),
     }
 }
 
@@ -293,7 +307,13 @@ pub fn get_configuration(environment: &Environment) -> Result<Configuration, Str
     let config_override_file_path = get_config_override_path(executable_dir);
     let override_configuration = read_configuration_if_present(&config_override_file_path)?;
 
-    Ok(merge(&configuration, &override_configuration))
+    Ok(Configuration {
+        config: merge_values(
+            &configuration.config,
+            &override_configuration.config,
+            &mut Vec::new(),
+        )?,
+    })
 }
 
 #[cfg(test)]
@@ -316,7 +336,7 @@ mod tests {
     fn values_from_both_tables_are_kept() {
         let origin = get_table("section", "first", "value1");
         let override_config = get_table("section", "second", "value2");
-        let result = merge_values(&origin, &override_config);
+        let result = merge_values(&origin, &override_config, &mut Vec::new()).unwrap();
         let section = result.get("section").expect("'section' not found");
         assert!(section.is_table());
         assert_eq!("value1", section.get("first").unwrap().as_str().unwrap());
@@ -327,7 +347,7 @@ mod tests {
     fn a_section_only_in_the_override_is_added() {
         let origin = get_table("section1", "first", "value1");
         let override_config = get_table("section2", "second", "value2");
-        let result = merge_values(&origin, &override_config);
+        let result = merge_values(&origin, &override_config, &mut Vec::new()).unwrap();
         assert!(result.get("section1").is_some());
         assert!(result.get("section2").is_some());
     }
@@ -336,7 +356,7 @@ mod tests {
     fn the_override_wins_when_both_define_the_same_key() {
         let origin = get_table("section", "key", "value1");
         let override_config = get_table("section", "key", "value2");
-        let result = merge_values(&origin, &override_config);
+        let result = merge_values(&origin, &override_config, &mut Vec::new()).unwrap();
         let maybe_section = result.get("section");
         assert!(maybe_section.is_some());
         let section = maybe_section.unwrap();

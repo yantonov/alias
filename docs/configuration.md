@@ -39,3 +39,5 @@ recent = "log --oneline -20"
 ```
 
 The wrapper merges tables recursively. The local value wins for `git review recent`, while `git review files` still uses the shared definition. Use `git --aliases` to inspect the merged tree.
+
+An override can redefine an alias or add entries to a group. If the same key names an alias in one file and a group in the other, the wrapper exits with code 1 before running any command. The error identifies the full key and its type in each file. Rename one entry or use the same type in both files.

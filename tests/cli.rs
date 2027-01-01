@@ -378,6 +378,42 @@ fn the_help_names_everything_the_wrapper_answers_to() {
 }
 
 #[test]
+fn an_override_cannot_replace_an_alias_group_with_an_alias() {
+    let wrapper = Wrapper::fronting_argv_printer("[alias.git.review]\nfiles = 'diff'");
+    fs::write(
+        wrapper.binary.with_file_name("override.toml"),
+        "[alias.git]\nreview = 'status'",
+    )
+    .unwrap();
+
+    let output = wrapper.run(&["unrelated"]);
+    assert_eq!(output.status.code(), Some(1));
+    assert!(output.stdout.is_empty());
+    assert_eq!(
+        stderr(&output).trim(),
+        "Cannot merge configuration: conflicting types for 'alias.git.review'.\n  config.toml: alias group\n  override.toml: alias"
+    );
+}
+
+#[test]
+fn an_override_cannot_replace_an_alias_with_a_group() {
+    let wrapper = Wrapper::fronting_argv_printer("[alias]\nreview = 'status'");
+    fs::write(
+        wrapper.binary.with_file_name("override.toml"),
+        "[alias.review]\nfiles = 'diff'",
+    )
+    .unwrap();
+
+    let output = wrapper.run(&["--aliases"]);
+    assert_eq!(output.status.code(), Some(1));
+    assert!(output.stdout.is_empty());
+    assert_eq!(
+        stderr(&output).trim(),
+        "Cannot merge configuration: conflicting types for 'alias.review'.\n  config.toml: alias\n  override.toml: alias group"
+    );
+}
+
+#[test]
 fn a_config_file_that_does_not_parse_is_reported() {
     let wrapper = Wrapper::fronting(
         "[alias
