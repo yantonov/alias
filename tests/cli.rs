@@ -511,6 +511,25 @@ fn a_dry_run_of_a_shell_alias_shows_what_the_shell_would_get() {
     assert!(printed.contains("[4] web"), "missing from:\n{}", printed);
 }
 
+#[test]
+fn a_target_detected_on_a_relative_path_survives_a_working_directory_change() {
+    let wrapper = Wrapper::fronting("", |directory| {
+        fs::create_dir(directory).expect("a target directory");
+        write_argv_printer(&directory.join("frontend"))
+    });
+    let directory = wrapper.binary.parent().unwrap();
+    fs::remove_file(directory.join("config.toml")).expect("start without a config");
+    let path = std::env::join_paths([directory, Path::new("target-program")]).unwrap();
+
+    let mut first = wrapper.command(&["first"]);
+    first.current_dir(directory).env("PATH", path);
+    assert_eq!(stdout_lines(&execute(first)), ["first"]);
+
+    let mut second = wrapper.command(&["second"]);
+    second.current_dir(wrapper.target.parent().unwrap());
+    assert_eq!(stdout_lines(&execute(second)), ["second"]);
+}
+
 // The config written on the first launch has to be one the app can read on the
 // second, which is not a given: the detected path lands inside it, and on
 // windows such a path is full of backslashes.

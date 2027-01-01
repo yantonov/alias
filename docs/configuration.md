@@ -4,7 +4,7 @@
 
 The wrapper reads `config.toml` and then `override.toml` from its own directory, regardless of the working directory. Give each wrapped tool a separate directory if it needs its own settings.
 
-On first launch the wrapper tries to create a sample `config.toml` with the detected target. If the directory is read-only, the wrapper can still forward commands. Run the wrapper with `--aliases` to check the configuration.
+On first launch the wrapper tries to create a sample `config.toml` with the detected target’s absolute path. Changing directories or updating `PATH` then leaves the saved target unchanged. Remove the `executable` entry to resume lookup on each run. If the directory is read-only, the wrapper can still forward commands. Run the wrapper with `--aliases` to check the configuration.
 
 ## Choose a target
 
