@@ -29,7 +29,9 @@ The wrapper appends caller arguments as received. It expands a regular alias onc
 
 ## Shell commands
 
-A leading `!` sends the rest of the string to `SHELL -c`. With extra arguments, the wrapper appends `"$@"` to the command and supplies the arguments as positional parameters. Writing `"$@"` yourself duplicates them. With no extra arguments the command runs as written.
+A leading `!` sends the rest of the string to `SHELL -c`. If the text after `!` is empty or contains only whitespace, the wrapper reports an error when you use the alias.
+
+With extra arguments, the wrapper appends `"$@"` to the command and supplies the arguments as positional parameters. Writing `"$@"` yourself duplicates them. With no extra arguments the command runs as written.
 
 For a pipeline, the appended arguments reach the last command. To control where they go, define a function and end the alias with its name.
 

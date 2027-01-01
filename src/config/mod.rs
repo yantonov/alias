@@ -109,10 +109,13 @@ fn split_arguments(value: &str) -> Result<Vec<String>, String> {
 }
 
 fn parse_alias_str(value: &str) -> Result<Alias, String> {
-    if value.starts_with('!') {
+    if let Some(command) = value.strip_prefix('!') {
+        if command.trim().is_empty() {
+            return Err("empty shell command".to_string());
+        }
         // Shell aliases are handed to the shell verbatim, it does its own
         // splitting.
-        Ok(Alias::ShellAlias(value.chars().skip(1).collect()))
+        Ok(Alias::ShellAlias(command.to_string()))
     } else {
         Ok(Alias::RegularAlias(split_arguments(value)?))
     }

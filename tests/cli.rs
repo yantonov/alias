@@ -374,6 +374,22 @@ co = broken",
 // guess one rather than picking a shell of its own. This is what a windows user
 // outside git bash runs into.
 #[test]
+fn a_shell_alias_requires_a_command_after_the_bang() {
+    let wrapper = Wrapper::fronting_argv_printer("[alias]\nempty = '!'\nblank = \"!  \\t\"");
+
+    for alias in ["empty", "blank"] {
+        let output = wrapper.run(&[alias, "echo", "unexpected"]);
+        assert_eq!(output.status.code(), Some(1), "{}", stderr(&output));
+        assert!(output.stdout.is_empty());
+        assert!(
+            stderr(&output).contains(&format!("bad alias '{alias}': empty shell command")),
+            "{}",
+            stderr(&output)
+        );
+    }
+}
+
+#[test]
 fn a_missing_shell_is_reported_instead_of_being_guessed() {
     let wrapper = Wrapper::fronting_argv_printer("[alias]\ntail = \"!docker logs -f\"");
 
