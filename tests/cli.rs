@@ -226,6 +226,31 @@ fn a_nested_group_resolves_to_the_alias_at_its_deepest_level() {
     assert_eq!(vec!["container", "ls", "--all"], stdout_lines(&output));
 }
 
+#[cfg(unix)]
+#[test]
+fn non_utf8_arguments_reach_the_command_byte_for_byte() {
+    use std::ffi::OsStr;
+    use std::os::unix::ffi::OsStrExt;
+
+    let wrapper = Wrapper::fronting_argv_printer(
+        "[alias]\nco = 'checkout'\nshow = '!printf \"[%s]\\n\"'\n'�' = 'wrong'",
+    );
+    for (prefix, expected) in [
+        ("", &b"\xff\n"[..]),
+        ("co", b"checkout\n\xff\n"),
+        ("show", b"[\xff]\n"),
+    ] {
+        let mut command = wrapper.command(&[]);
+        if !prefix.is_empty() {
+            command.arg(prefix);
+        }
+        command.arg(OsStr::from_bytes(b"\xff"));
+        let output = execute(command);
+        assert!(output.status.success(), "{}", stderr(&output));
+        assert_eq!(output.stdout, expected);
+    }
+}
+
 #[test]
 fn a_command_that_matches_no_alias_is_forwarded_untouched() {
     let wrapper = Wrapper::fronting_argv_printer("[alias]\nco = \"checkout main\"");

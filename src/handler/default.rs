@@ -5,6 +5,7 @@ use crate::handler::{Handler, get_executable};
 use crate::process::CallContext;
 use crate::{config, environment, process};
 use std::env;
+use std::ffi::OsString;
 
 fn get_call_context(
     environment: &Environment,
@@ -21,7 +22,9 @@ fn get_call_context(
             let remaining = &call_arguments[consumed..];
             match alias {
                 ShellAlias(cmd) => handle_shell_alias(remaining, environment.shell()?, cmd),
-                RegularAlias(mut arguments) => {
+                RegularAlias(arguments) => {
+                    let mut arguments: Vec<OsString> =
+                        arguments.into_iter().map(OsString::from).collect();
                     arguments.extend_from_slice(remaining);
                     call_the_target(configuration, environment, &executable, arguments)
                 }
@@ -44,7 +47,7 @@ fn call_the_target(
     configuration: &Configuration,
     environment: &Environment,
     executable: &str,
-    arguments: Vec<String>,
+    arguments: Vec<OsString>,
 ) -> Result<CallContext, String> {
     if !run_as_shell(configuration)? {
         return Ok(CallContext {
@@ -53,7 +56,7 @@ fn call_the_target(
         });
     }
 
-    let mut args = vec![executable.to_string()];
+    let mut args = vec![OsString::from(executable)];
     args.extend(arguments);
     Ok(CallContext {
         executable: environment.shell()?.to_string(),
@@ -69,7 +72,7 @@ fn call_the_target(
 // "$@" would expand to nothing anyway, while showing up in shell diagnostics
 // and disappearing into a command that happens to end with a comment.
 fn handle_shell_alias(
-    remaining: &[String],
+    remaining: &[OsString],
     shell: &str,
     shell_command: String,
 ) -> Result<CallContext, String> {
@@ -80,10 +83,8 @@ fn handle_shell_alias(
     };
 
     // $0 is the command itself, so that shell diagnostics name what failed.
-    let mut args = vec!["-c".to_string(), command, shell_command];
-    for p in remaining {
-        args.push(p.clone());
-    }
+    let mut args = vec![OsString::from("-c"), command.into(), shell_command.into()];
+    args.extend_from_slice(remaining);
     Ok(CallContext {
         executable: shell.to_string(),
         args,
@@ -113,7 +114,7 @@ fn print_call_context(call_context: &CallContext) {
     } else {
         println!("argv:");
         for (index, argument) in call_context.args.iter().enumerate() {
-            println!("  [{}] {}", index + 1, argument);
+            println!("  [{}] {}", index + 1, argument.to_string_lossy());
         }
     }
 }
@@ -175,7 +176,7 @@ mod tests {
     use super::*;
 
     fn shell_alias(command: &str, remaining: &[&str]) -> CallContext {
-        let remaining: Vec<String> = remaining.iter().map(|a| a.to_string()).collect();
+        let remaining: Vec<OsString> = remaining.iter().map(OsString::from).collect();
         handle_shell_alias(&remaining, "/bin/sh", command.to_string())
             .expect("a shell alias resolves without a target executable")
     }

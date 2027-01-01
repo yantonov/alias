@@ -1,3 +1,4 @@
+use std::ffi::OsString;
 use std::fs;
 use std::path::{Path, PathBuf};
 use toml::map::Map;
@@ -22,18 +23,18 @@ pub enum AliasNode {
 
 fn resolve_in_table(
     table: &Map<String, Value>,
-    args: &[String],
+    args: &[OsString],
     consumed: usize,
 ) -> Result<Option<(Alias, usize)>, String> {
-    if args.is_empty() {
+    let Some(name) = args.first().and_then(|arg| arg.to_str()) else {
         return Ok(None);
-    }
-    match table.get(&args[0]) {
+    };
+    match table.get(name) {
         None => Ok(None),
         Some(v) => {
             if let Some(s) = v.as_str() {
                 let alias =
-                    parse_alias_str(s).map_err(|e| format!("bad alias '{}': {}", args[0], e))?;
+                    parse_alias_str(s).map_err(|e| format!("bad alias '{}': {}", name, e))?;
                 Ok(Some((alias, consumed + 1)))
             } else if let Some(t) = v.as_table() {
                 resolve_in_table(t, &args[1..], consumed + 1)
@@ -165,7 +166,7 @@ impl Configuration {
         }
     }
 
-    pub fn resolve_alias(&self, args: &[String]) -> Result<Option<(Alias, usize)>, String> {
+    pub fn resolve_alias(&self, args: &[OsString]) -> Result<Option<(Alias, usize)>, String> {
         match self.config.get("alias").and_then(|v| v.as_table()) {
             Some(table) => resolve_in_table(table, args, 0),
             None => Ok(None),
@@ -351,7 +352,7 @@ mod tests {
     #[test]
     fn a_flat_alias_resolves_and_consumes_its_name() {
         let config = parse_config("[alias]\nco = \"checkout main\"");
-        match config.resolve_alias(&["co".to_string()]).unwrap() {
+        match config.resolve_alias(&["co".into()]).unwrap() {
             Some((Alias::RegularAlias(args), consumed)) => {
                 assert_eq!(args, vec!["checkout", "main"]);
                 assert_eq!(consumed, 1);
@@ -364,7 +365,7 @@ mod tests {
     fn an_alias_in_a_group_consumes_the_group_name_as_well() {
         let config = parse_config("[alias.docker]\nps = \"container ls\"");
         match config
-            .resolve_alias(&["docker".to_string(), "ps".to_string()])
+            .resolve_alias(&["docker".into(), "ps".into()])
             .unwrap()
         {
             Some((Alias::RegularAlias(args), consumed)) => {
@@ -379,11 +380,7 @@ mod tests {
     fn an_alias_in_a_nested_group_consumes_every_level_above_it() {
         let config = parse_config("[alias.docker.container]\nls = \"container ls\"");
         match config
-            .resolve_alias(&[
-                "docker".to_string(),
-                "container".to_string(),
-                "ls".to_string(),
-            ])
+            .resolve_alias(&["docker".into(), "container".into(), "ls".into()])
             .unwrap()
         {
             Some((Alias::RegularAlias(args), consumed)) => {
@@ -397,34 +394,20 @@ mod tests {
     #[test]
     fn a_name_that_matches_no_alias_resolves_to_nothing() {
         let config = parse_config("[alias]\nfoo = \"bar\"");
-        assert!(
-            config
-                .resolve_alias(&["unknown".to_string()])
-                .unwrap()
-                .is_none()
-        );
+        assert!(config.resolve_alias(&["unknown".into()]).unwrap().is_none());
     }
 
     #[test]
     fn a_group_name_on_its_own_resolves_to_nothing() {
         let config = parse_config("[alias.docker]\nps = \"container ls\"");
-        assert!(
-            config
-                .resolve_alias(&["docker".to_string()])
-                .unwrap()
-                .is_none()
-        );
+        assert!(config.resolve_alias(&["docker".into()]).unwrap().is_none());
     }
 
     #[test]
     fn a_shell_alias_in_a_nested_group_keeps_its_command() {
         let config = parse_config("[alias.docker.container]\nclean = \"!docker system prune\"");
         match config
-            .resolve_alias(&[
-                "docker".to_string(),
-                "container".to_string(),
-                "clean".to_string(),
-            ])
+            .resolve_alias(&["docker".into(), "container".into(), "clean".into()])
             .unwrap()
         {
             Some((Alias::ShellAlias(cmd), consumed)) => {
@@ -611,7 +594,7 @@ mod tests {
     #[test]
     fn the_unclosed_quote_error_names_the_alias() {
         let config = parse_config("[alias]\npsn = \"ps --format=\\\"unclosed\"");
-        let error = match config.resolve_alias(&["psn".to_string()]) {
+        let error = match config.resolve_alias(&["psn".into()]) {
             Err(error) => error,
             Ok(_) => panic!("expected an error for the unclosed quote"),
         };
@@ -630,7 +613,7 @@ mod tests {
     #[test]
     fn a_shell_alias_is_not_split() {
         let config = parse_config("[alias]\nclean = \"!rm -rf  *.tmp\"");
-        match config.resolve_alias(&["clean".to_string()]).unwrap() {
+        match config.resolve_alias(&["clean".into()]).unwrap() {
             Some((Alias::ShellAlias(cmd), _)) => assert_eq!("rm -rf  *.tmp", cmd),
             _ => panic!("expected ShellAlias"),
         }
@@ -639,7 +622,7 @@ mod tests {
     #[test]
     fn a_quoted_argument_survives_alias_resolution() {
         let config = parse_config("[alias]\nci = 'commit -m \"wip\"'");
-        match config.resolve_alias(&["ci".to_string()]).unwrap() {
+        match config.resolve_alias(&["ci".into()]).unwrap() {
             Some((Alias::RegularAlias(args), _)) => {
                 assert_eq!(vec!["commit", "-m", "wip"], args);
             }
@@ -699,7 +682,7 @@ mod tests {
             .expect("a config file that cannot be created is not a fatal error");
 
         assert!(
-            config.resolve_alias(&["co".to_string()]).unwrap().is_none(),
+            config.resolve_alias(&["co".into()]).unwrap().is_none(),
             "there are no aliases without a config file"
         );
         assert!(!unwritable.join("config.toml").exists());
@@ -715,7 +698,7 @@ mod tests {
         .unwrap();
         let env = Environment::for_testing(dir.path().to_path_buf());
         let config = get_configuration(&env).unwrap();
-        match config.resolve_alias(&["co".to_string()]).unwrap() {
+        match config.resolve_alias(&["co".into()]).unwrap() {
             Some((Alias::RegularAlias(args), _)) => assert_eq!(args, vec!["checkout", "main"]),
             _ => panic!("expected RegularAlias"),
         }
@@ -737,11 +720,11 @@ mod tests {
         let env = Environment::for_testing(dir.path().to_path_buf());
         let config = get_configuration(&env).unwrap();
         assert!(
-            config.resolve_alias(&["co".to_string()]).unwrap().is_some(),
+            config.resolve_alias(&["co".into()]).unwrap().is_some(),
             "co from config.toml should be present"
         );
         assert!(
-            config.resolve_alias(&["st".to_string()]).unwrap().is_some(),
+            config.resolve_alias(&["st".into()]).unwrap().is_some(),
             "st from override.toml should be present"
         );
     }
@@ -761,7 +744,7 @@ mod tests {
         .unwrap();
         let env = Environment::for_testing(dir.path().to_path_buf());
         let config = get_configuration(&env).unwrap();
-        match config.resolve_alias(&["co".to_string()]).unwrap() {
+        match config.resolve_alias(&["co".into()]).unwrap() {
             Some((Alias::RegularAlias(args), _)) => assert_eq!(args, vec!["checkout", "develop"]),
             _ => panic!("expected RegularAlias"),
         }

@@ -25,7 +25,7 @@ files = "diff --name-only"
 
 TOML decodes the string first. The wrapper then splits it on unquoted whitespace. Single or double quotes group words, and `""` supplies an empty argument. Outside single quotes, a backslash escapes the next character. An unmatched quote or trailing escape fails when the alias is used.
 
-The wrapper appends caller arguments as received. It expands a regular alias once, so a definition that starts with another alias name passes that name straight to the target.
+The wrapper appends caller arguments as received. On Unix, arguments containing invalid UTF-8 cannot match alias names, but the wrapper forwards their original bytes. Dry runs and error messages display invalid sequences as replacement characters. It expands a regular alias once, so a definition that starts with another alias name passes that name straight to the target.
 
 ## Shell commands
 

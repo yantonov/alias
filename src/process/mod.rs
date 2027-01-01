@@ -1,16 +1,17 @@
 use std::borrow::Cow;
 use std::env;
+use std::ffi::OsString;
 use std::io::Read;
 use std::process::{Command, ExitStatus, Stdio};
 
 pub struct CallContext {
     pub executable: String,
-    pub args: Vec<String>,
+    pub args: Vec<OsString>,
 }
 
-fn format_command(executable: &str, args: &[String]) -> String {
-    std::iter::once(executable)
-        .chain(args.iter().map(String::as_str))
+fn format_command(executable: &str, args: &[OsString]) -> String {
+    std::iter::once(Cow::Borrowed(executable))
+        .chain(args.iter().map(|arg| arg.to_string_lossy()))
         .collect::<Vec<_>>()
         .join(" ")
 }

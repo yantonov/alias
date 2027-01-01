@@ -11,7 +11,7 @@ pub fn try_passthrough(environment: &Environment, configuration: &Configuration,
 
     let call_context = CallContext {
         executable,
-        args: args.iter().map(|s| s.to_string()).collect(),
+        args: args.iter().map(|s| (*s).into()).collect(),
     };
 
     let _ = process::try_execute_forwarded(&call_context);

@@ -1,5 +1,6 @@
 use crate::environment::autodetect_executable::{OsFileSystemWrapper, autodetect_executable};
 use std::env;
+use std::ffi::OsString;
 use std::path::PathBuf;
 
 pub mod autodetect_executable;
@@ -8,7 +9,7 @@ pub mod expand_env;
 pub struct Environment {
     executable_name: String,
     executable_dir: PathBuf,
-    args: Vec<String>,
+    args: Vec<OsString>,
     shell: Option<String>,
 }
 
@@ -27,7 +28,7 @@ impl Environment {
 
     // exec() is free to hand a process an empty argv, so the tail is taken
     // rather than sliced.
-    pub fn call_arguments(&self) -> &[String] {
+    pub fn call_arguments(&self) -> &[OsString] {
         self.args.get(1..).unwrap_or(&[])
     }
 
@@ -69,7 +70,7 @@ impl Environment {
             // depend on what happens to be installed next to it.
             executable_name: "alias-target-that-does-not-exist".to_string(),
             executable_dir,
-            args: vec!["test".to_string()],
+            args: vec!["test".into()],
             shell: Some("/bin/sh".to_string()),
         }
     }
@@ -89,7 +90,7 @@ pub fn system_environment() -> Result<Environment, String> {
     Ok(Environment {
         executable_name,
         executable_dir,
-        args: env::args().collect(),
+        args: env::args_os().collect(),
         shell: env::var("SHELL").ok(),
     })
 }
@@ -98,7 +99,7 @@ pub fn system_environment() -> Result<Environment, String> {
 mod tests {
     use super::*;
 
-    fn environment_with(args: Vec<String>) -> Environment {
+    fn environment_with(args: Vec<OsString>) -> Environment {
         Environment {
             executable_name: "git".to_string(),
             executable_dir: PathBuf::from("/bin"),
@@ -111,7 +112,7 @@ mod tests {
     fn a_missing_shell_is_reported_when_it_is_asked_for() {
         let environment = Environment {
             shell: None,
-            ..environment_with(vec!["git".to_string()])
+            ..environment_with(vec!["git".into()])
         };
         let error = environment
             .shell()
@@ -125,14 +126,14 @@ mod tests {
 
     #[test]
     fn call_arguments_drop_the_name_the_wrapper_was_called_by() {
-        let environment = environment_with(vec!["git".to_string(), "co".to_string()]);
-        assert_eq!(&["co".to_string()][..], environment.call_arguments());
+        let environment = environment_with(vec!["git".into(), "co".into()]);
+        assert_eq!(&["co"][..], environment.call_arguments());
     }
 
     #[test]
     fn call_arguments_are_empty_without_an_argument() {
         assert!(
-            environment_with(vec!["git".to_string()])
+            environment_with(vec!["git".into()])
                 .call_arguments()
                 .is_empty()
         );
