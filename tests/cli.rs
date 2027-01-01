@@ -487,6 +487,25 @@ fn everything_that_needs_no_shell_runs_without_one() {
     assert_eq!(vec!["status", "--short"], stdout_lines(&forwarded));
 }
 
+#[cfg(unix)]
+#[test]
+fn run_as_shell_applies_to_standalone_flags() {
+    let wrapper = Wrapper::fronting("run_as_shell = true", |path| {
+        // A script without execute permission can only run through the shell.
+        fs::write(path, "echo \"target: $1\"\n").unwrap();
+        path.to_path_buf()
+    });
+
+    for flag in ["--help", "--version", "--aliases"] {
+        let output = wrapper.run(&[flag]);
+        assert!(output.status.success(), "{}", stderr(&output));
+        assert!(
+            stdout(&output).ends_with(&format!("target: {flag}\n")),
+            "{flag}"
+        );
+    }
+}
+
 // A dry run shows it on every platform: nothing is started, so no real POSIX
 // shell has to exist for the argv to be worth looking at.
 #[test]

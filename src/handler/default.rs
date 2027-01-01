@@ -43,7 +43,7 @@ fn get_call_context(
 // it is looked up here rather than by the caller: run_as_shell is off by
 // default, and a wrapper that never turns it on must not depend on a shell
 // being nameable at all.
-fn call_the_target(
+pub(super) fn call_the_target(
     configuration: &Configuration,
     environment: &Environment,
     executable: &str,

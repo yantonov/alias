@@ -15,7 +15,7 @@ Put top-level settings before the first TOML table header.
 | Omit `executable` | Find the same program name later on `PATH`. Keep the wrapper first. On Unix, lookup skips files with no execute bits set. |
 | `executable = "/usr/bin/git"` | Select a specific binary. Substitute the absolute path on your machine. |
 | `executable = "${HOME}/tools/bin/git"` | Expand an environment variable in the path. |
-| `run_as_shell = true` | Run a shell script as the target. The wrapper passes the script path as the first argument to `SHELL`, followed by the target arguments. |
+| `run_as_shell = true` | Run a shell script as the target. The wrapper passes the script path as the first argument to `SHELL`, followed by the target arguments. This also applies when forwarding standalone `--help`, `--version` and `--aliases`. |
 
 A bare name such as `executable = "git"` can resolve to the wrapper itself. The wrapper rejects that configuration before launching the target. Omit `executable` to search after the wrapper on `PATH`, or specify the target’s absolute path.
 
