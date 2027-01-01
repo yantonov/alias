@@ -10,6 +10,12 @@
 
 Any value of `ALIAS_DRY_RUN`, including `0`, enables preview. Use `unset ALIAS_DRY_RUN` in a POSIX shell to restore execution. The standalone flags `--help`, `--version` and `--aliases` have their own handlers and can still invoke the target.
 
+## Only the wrapper responds to a standalone flag
+
+If `run_as_shell = true` and `SHELL` is unset, the wrapper answers standalone `--help`, `--version` and `--aliases` itself. It skips the target without reporting an error and exits with code 0. Ordinary commands report the missing shell and exit with code 1.
+
+Set `SHELL` to the path of a POSIX shell and export it so the wrapper can forward these flags to the target.
+
 ## The wrapper cannot start the command
 
 | Symptom | What to check |
