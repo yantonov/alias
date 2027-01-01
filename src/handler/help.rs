@@ -22,7 +22,9 @@ impl Handler for HelpHandler {
         println!("    --help       Print this help message");
         println!();
         println!("ENVIRONMENT:");
-        println!("    ALIAS_DRY_RUN    Print the command that would run, execute nothing");
+        println!("    ALIAS_DRY_RUN    Preview a command without running it.");
+        println!("    Standalone --help, --version and --aliases still run the target");
+        println!("    so it can also respond if it supports the flag.");
         println!();
         passthrough::try_passthrough(environment, configuration, &["--help"]);
     }

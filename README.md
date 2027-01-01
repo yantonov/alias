@@ -126,7 +126,9 @@ tail = "!docker logs -f"     # doubly-nested group
 The list of aliases can be shown by using the --aliases parameter.
 
 ## Dry run
-Set `ALIAS_DRY_RUN` to see what a command expands to. Nothing is executed. For a `!` alias it prints the shell invocation rather than the target's arguments.
+Set `ALIAS_DRY_RUN` to preview a command without running it. For a `!` alias it prints the shell invocation rather than the target's arguments.
+
+**Standalone flags still run the target.** When `--help`, `--version` or `--aliases` is the only argument, the wrapper prints its own response and forwards the flag so the target can show its own help, version or aliases if it supports the flag. For example, `ALIAS_DRY_RUN=1 git --help` runs Git, while `ALIAS_DRY_RUN=1 git log --help` only previews the command.
 
 Given this config for a wrapper named `git`:
 ```toml
@@ -149,7 +151,7 @@ argv:
 ```
 `work in progress` is one argument, not three — which is the kind of thing there is otherwise no way to see.
 
-Any value counts as set, and the variable is read on every run, so prefix a single command with it rather than exporting it: an exported one turns every wrapped tool into a no-op.
+Any value, including `0`, enables dry run. Prefix a single command with `ALIAS_DRY_RUN=1` to limit the preview to that invocation.
 
 ## Override
 You can add an additional configuration file 'override.toml' to the same directory.  
