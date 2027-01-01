@@ -23,6 +23,12 @@ A bare name such as `executable = "git"` can resolve to the wrapper itself. The 
 
 By default the wrapper launches the target directly. On Windows, use TOML literal strings for paths such as `executable = 'C:\Program Files\Git\bin\git.exe'` to preserve backslashes.
 
+## Alias types
+
+The `alias` key must be a table. Each entry must be a string defining an alias or a table defining a group. For example, `st = false` is invalid.
+
+The wrapper checks each file before merging, so an override cannot hide an invalid entry in `config.toml`. A type error stops the wrapper with exit code 1 and identifies the file, full key, expected types and actual type.
+
 ## Override one command locally
 
 Suppose the shared `config.toml` contains a group.

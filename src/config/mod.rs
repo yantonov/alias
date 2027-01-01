@@ -261,6 +261,26 @@ fn create_config_if_needed(config_file_path: &Path, environment: &Environment) {
     let _ = fs::write(config_file_path, sample_config_content);
 }
 
+fn validate_alias_types(value: &Value, path: &str) -> Result<(), String> {
+    let Some(group) = value.as_table() else {
+        let expected = if path == "alias" {
+            "a table"
+        } else {
+            "a string or table"
+        };
+        return Err(format!(
+            "'{path}' must be {expected}, got {}",
+            value.type_str()
+        ));
+    };
+    for (name, entry) in group {
+        if !entry.is_str() {
+            validate_alias_types(entry, &format!("{path}.{name}"))?;
+        }
+    }
+    Ok(())
+}
+
 pub fn read_configuration(config_file_path: &Path) -> Result<Configuration, String> {
     let contents = fs::read_to_string(config_file_path).map_err(|_| {
         format!(
@@ -277,6 +297,10 @@ pub fn read_configuration(config_file_path: &Path) -> Result<Configuration, Stri
         )
     })?;
 
+    if let Some(aliases) = config.get("alias") {
+        validate_alias_types(aliases, "alias")
+            .map_err(|error| format!("{}: {error}", config_file_path.display()))?;
+    }
     Ok(Configuration { config })
 }
 

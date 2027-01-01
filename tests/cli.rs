@@ -378,6 +378,59 @@ fn the_help_names_everything_the_wrapper_answers_to() {
 }
 
 #[test]
+fn an_invalid_alias_is_rejected_before_an_override_can_hide_it() {
+    let wrapper = Wrapper::fronting_argv_printer("[alias.git.review]\nfiles = false");
+    fs::write(
+        wrapper.binary.with_file_name("override.toml"),
+        "[alias.git.review]\nfiles = 'diff'",
+    )
+    .unwrap();
+
+    let output = wrapper.run(&["unrelated"]);
+    assert_eq!(output.status.code(), Some(1));
+    assert!(output.stdout.is_empty());
+    assert!(
+        stderr(&output).contains(
+            "config.toml: 'alias.git.review.files' must be a string or table, got boolean"
+        ),
+        "{}",
+        stderr(&output)
+    );
+}
+
+#[test]
+fn an_invalid_override_alias_names_the_file_and_key() {
+    let wrapper = Wrapper::fronting_argv_printer("[alias]\nst = 'status'");
+    fs::write(
+        wrapper.binary.with_file_name("override.toml"),
+        "[alias]\nst = ['status']",
+    )
+    .unwrap();
+
+    let output = wrapper.run(&["--aliases"]);
+    assert_eq!(output.status.code(), Some(1));
+    assert!(output.stdout.is_empty());
+    assert!(
+        stderr(&output).contains("override.toml: 'alias.st' must be a string or table, got array"),
+        "{}",
+        stderr(&output)
+    );
+}
+
+#[test]
+fn the_alias_section_must_be_a_table() {
+    let wrapper = Wrapper::fronting_argv_printer("alias = 'status'");
+    let output = wrapper.run(&["status"]);
+    assert_eq!(output.status.code(), Some(1));
+    assert!(output.stdout.is_empty());
+    assert!(
+        stderr(&output).contains("config.toml: 'alias' must be a table, got string"),
+        "{}",
+        stderr(&output)
+    );
+}
+
+#[test]
 fn an_override_cannot_replace_an_alias_group_with_an_alias() {
     let wrapper = Wrapper::fronting_argv_printer("[alias.git.review]\nfiles = 'diff'");
     fs::write(
