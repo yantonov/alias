@@ -6,6 +6,8 @@ The wrapper reads `config.toml` and then `override.toml` from its own directory,
 
 On first launch the wrapper tries to create a sample `config.toml` with the detected target’s absolute path. Changing directories or updating `PATH` then leaves the saved target unchanged. Remove the `executable` entry to resume lookup on each run. If the directory is read-only, the wrapper can still forward commands. Run the wrapper with `--aliases` to check the configuration.
 
+If several processes start the wrapper for the first time together, each may try to create `config.toml`. To avoid competing writes, run the wrapper once before starting parallel jobs or provide the file in advance.
+
 ## Choose a target
 
 Put top-level settings before the first TOML table header.
